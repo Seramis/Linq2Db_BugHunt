@@ -3,7 +3,7 @@ using DAL.Base.EntityBehavior;
 using LinqToDB;
 using LinqToDB.Mapping;
 
-namespace DAL.Context.EntityFilter;
+namespace DAL.Base.EntityFilter;
 
 public static class ModelBuilderExtensions
 {

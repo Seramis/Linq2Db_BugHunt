@@ -1,5 +1,4 @@
-﻿using ByteAether.Ulid;
-using LinqToDB;
+﻿using LinqToDB;
 
 namespace DAL.Base;
 
@@ -9,6 +8,6 @@ public interface IDbConnection : IDataContext
 
 	class ContextAttributes
 	{
-		public Ulid? UserId { get; set; }
+		public int? UserId { get; set; }
 	}
 }

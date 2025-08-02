@@ -1,8 +1,7 @@
 ﻿using System.Linq.Expressions;
 using System.Reflection;
-using DAL.Base.EntityFilter;
 
-namespace DAL.Context.EntityFilter;
+namespace DAL.Base.EntityFilter;
 
 internal static class EntityFilterHelper
 {
@@ -13,8 +12,12 @@ internal static class EntityFilterHelper
 
 	public static Func<IQueryable<TEntity>, TContext, IQueryable<TEntity>>? GetEntityFilter<TEntity, TContext>()
 	{
-		var filters = FindAllFilterAttributes(typeof(TEntity))
-			.Select(GetLambda<TEntity, TContext>)
+		var filters = FindAllInheritances(typeof(TEntity))
+			.SelectMany(x => x
+				.GetCustomAttributes<EntityFilterAttribute>()
+				.Select(y => (InheritType: x, Attribute: y))
+			)
+			.Select(x => GetLambda<TEntity, TContext>(x.InheritType, x.Attribute))
 			.ToArray();
 
 		return filters.Any()
@@ -22,7 +25,7 @@ internal static class EntityFilterHelper
 			: null;
 	}
 
-	private static List<EntityFilterAttribute> FindAllFilterAttributes(Type entityType)
+	private static HashSet<Type> FindAllInheritances(Type entityType)
 	{
 		var relevantTypes = new HashSet<Type>();
 		var processQueue = new Queue<Type>();
@@ -43,27 +46,27 @@ internal static class EntityFilterHelper
 			relevantTypes.Add(processType);
 		}
 
-		return relevantTypes
-			.SelectMany(x => x.GetCustomAttributes<EntityFilterAttribute>(true))
-			.ToList();
+		return relevantTypes;
 	}
 
 	private static Func<IQueryable<TEntity>, TContext, IQueryable<TEntity>> GetLambda<TEntity, TContext>(
+		Type inheritType,
 		EntityFilterAttribute entityFilter
 	)
 	{
-		var methodInfo = entityFilter.ProviderType
+		var providerType = entityFilter.ProviderType;
+		if (providerType.IsGenericType)
+		{
+			providerType = providerType.MakeGenericType(inheritType.GetGenericArguments());
+		}
+
+		var methodInfo = providerType
 				.GetMethods(BindingFlags)
 				.FirstOrDefault(m => m.Name == entityFilter.PropertyName && m.IsGenericMethodDefinition)
+				?.MakeGenericMethod(typeof(TEntity))
 			?? throw new ArgumentException(
-				$"Method '{entityFilter.PropertyName}' not found in type '{entityFilter.ProviderType.FullName}' or is not a generic method definition."
+				$"Method '{entityFilter.PropertyName}' not found in type '{providerType.FullName}' or is not a generic method definition."
 			);
-
-		// Make the generic method concrete with TEntity
-		if (methodInfo.IsGenericMethod)
-		{
-			methodInfo = methodInfo.MakeGenericMethod(typeof(TEntity));
-		}
 
 		var qParam = Expression.Parameter(typeof(IQueryable<TEntity>), "q");
 		var dbCtxParam = Expression.Parameter(typeof(TContext), "dbCtx");

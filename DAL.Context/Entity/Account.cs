@@ -1,25 +1,21 @@
-﻿using System.Linq.Expressions;
-using ByteAether.Ulid;
-using DAL.Base.EntityBehavior;
-using DAL.Context.Permission;
+﻿using DAL.Base.EntityBehavior;
 using LinqToDB;
 using LinqToDB.Mapping;
 
 namespace DAL.Context.Entity;
 
-[ProtectedEntity]
 [Table("account")]
-public class Account : IBaseEntity, IEntityWithPermissions
+public class Account : IBaseEntity, IIdentifiable<int>, IUserOwned<User>
 {
-	[Column("id"        , DataType  = DataType.Binary  , Length   = 2147483647      , SkipOnUpdate = true)] public Ulid      Id        { get; set; } // ulid
-	[Column("user_id"   , DataType  = DataType.Binary  , Length   = 2147483647                           )] public Ulid      UserId    { get; set; } // ulid
+	[Column("id", DataType  = DataType.Int32, SkipOnUpdate = true)]
+	public int Id { get; set; }
+
+	[Column("user_id", DataType  = DataType.Int32)]
+	public int UserId { get; set; }
 
 	[Association(CanBeNull = false, ThisKey = nameof(UserId), OtherKey = nameof(Entity.User.Id))]
 	public User User { get; } = null!;
 
-	[ExpressionMethod(nameof(PermissionObjectIdExpression))]
-	public Ulid PermissionObjectId => PermissionObjectIdExpression().Compile()(this);
-
-	public static Expression<Func<Account, Ulid>> PermissionObjectIdExpression()
-		=> x => x.UserId;
+	[Association(ThisKey = nameof(UserId), OtherKey = nameof(Entity.User.Id), CanBeNull = false)]
+	public User[] GetOwnerUsers() => null!;
 }
